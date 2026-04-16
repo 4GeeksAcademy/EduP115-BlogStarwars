@@ -1,37 +1,117 @@
-// Import necessary hooks and components from react-router-dom and other libraries.
-import { Link, useParams } from "react-router-dom";  // To use link for navigation and useParams to get URL parameters
-import PropTypes from "prop-types";  // To define prop types for this component
-import rigoImageUrl from "../assets/img/rigo-baby.jpg"  // Import an image asset
-import useGlobalReducer from "../hooks/useGlobalReducer";  // Import a custom hook for accessing the global state
+import { Link, useParams } from "react-router-dom";
+import { useEffect } from "react";
+import useGlobalReducer from "../hooks/useGlobalReducer";
 
-// Define and export the Single component which displays individual item details.
-export const Single = props => {
-  // Access the global state using the custom hook.
-  const { store } = useGlobalReducer()
+export const Single = () => {
+  const { store, dispatch } = useGlobalReducer();
+  const { type, uid } = useParams();
 
-  // Retrieve the 'theId' URL parameter using useParams hook.
-  const { theId } = useParams()
-  const singleTodo = store.todos.find(todo => todo.id === parseInt(theId));
+  useEffect(() => {
+    if (!type || !uid) return;
+
+    const loadDetails = async () => {
+      dispatch({ type: "details_loading", payload: { type, uid } });
+
+      try {
+        const res = await fetch(`https://www.swapi.tech/api/${type}/${uid}`);
+        const json = await res.json();
+        dispatch({ type: "details_success", payload: json.result });
+      } catch (e) {
+        dispatch({ type: "details_error", payload: e.message });
+      }
+    };
+
+    loadDetails();
+  }, [type, uid, dispatch]);
+
+  const { loading, error, data } = store.details;
+  const props = data?.properties;
+
+  const imgFolder =
+    type === "people" ? "characters" :
+    type === "vehicles" ? "vehicles" :
+    "planets";
+
+  const imgUrl = `https://starwars-visualguide.com/assets/img/${imgFolder}/${uid}.jpg`;
+
+  const fav = props?.name ? { id: `${type}-${uid}`, type, uid, name: props.name } : null;
+  const isFav = fav ? store.favorites.some(f => f.id === fav.id) : false;
+
+  if (loading) return <div className="container mt-4 alert alert-info">Loading...</div>;
+  if (error) return <div className="container mt-4 alert alert-danger">{error}</div>;
+  if (!props) return <div className="container mt-4 alert alert-warning">No data found.</div>;
+
+  const show = (v) => (v === undefined || v === null || v === "" ? "n/a" : String(v));
 
   return (
-    <div className="container text-center">
-      {/* Display the title of the todo element dynamically retrieved from the store using theId. */}
-      <h1 className="display-4">Todo: {singleTodo?.title}</h1>
-      <hr className="my-4" />  {/* A horizontal rule for visual separation. */}
+    <div className="container py-4">
+      <div className="d-flex justify-content-between mb-3">
+        <Link to="/" className="btn btn-outline-primary">← Back home</Link>
 
-      {/* A Link component acts as an anchor tag but is used for client-side routing to prevent page reloads. */}
-      <Link to="/">
-        <span className="btn btn-primary btn-lg" href="#" role="button">
-          Back home
-        </span>
-      </Link>
+        {fav && (
+          <button
+            className={`btn ${isFav ? "btn-warning" : "btn-outline-warning"}`}
+            onClick={() => dispatch({ type: "toggle_favorite", payload: fav })}
+          >
+            ♥
+          </button>
+        )}
+      </div>
+
+      <div className="row">
+        <div className="col-md-6">
+          <img
+            src={imgUrl}
+            className="img-fluid"
+            style={{ height: "360px", objectFit: "cover", width: "100%" }}
+            onError={(e) => {
+              e.currentTarget.src = "https://starwars-visualguide.com/assets/img/placeholder.jpg";
+            }}
+          />
+        </div>
+
+        <div className="col-md-6 text-center">
+          <h1 className="fw-bold">{props.name}</h1>
+          <p className="lead">{data?.description || "No description available."}</p>
+        </div>
+      </div>
+
+      <hr className="border border-danger border-2 opacity-100 my-4" />
+
+      <div className="row text-center text-danger">
+        {type === "people" && (
+          <>
+            <div className="col"><h5>Name</h5><p>{show(props.name)}</p></div>
+            <div className="col"><h5>Birth Year</h5><p>{show(props.birth_year)}</p></div>
+            <div className="col"><h5>Gender</h5><p>{show(props.gender)}</p></div>
+            <div className="col"><h5>Height</h5><p>{show(props.height)}</p></div>
+            <div className="col"><h5>Skin Color</h5><p>{show(props.skin_color)}</p></div>
+            <div className="col"><h5>Eye Color</h5><p>{show(props.eye_color)}</p></div>
+          </>
+        )}
+
+        {type === "planets" && (
+          <>
+            <div className="col"><h5>Name</h5><p>{show(props.name)}</p></div>
+            <div className="col"><h5>Climate</h5><p>{show(props.climate)}</p></div>
+            <div className="col"><h5>Population</h5><p>{show(props.population)}</p></div>
+            <div className="col"><h5>Terrain</h5><p>{show(props.terrain)}</p></div>
+            <div className="col"><h5>Diameter</h5><p>{show(props.diameter)}</p></div>
+            <div className="col"><h5>Gravity</h5><p>{show(props.gravity)}</p></div>
+          </>
+        )}
+
+        {type === "vehicles" && (
+          <>
+            <div className="col"><h5>Name</h5><p>{show(props.name)}</p></div>
+            <div className="col"><h5>Model</h5><p>{show(props.model)}</p></div>
+            <div className="col"><h5>Vehicle Class</h5><p>{show(props.vehicle_class)}</p></div>
+            <div className="col"><h5>Manufacturer</h5><p>{show(props.manufacturer)}</p></div>
+            <div className="col"><h5>Cost</h5><p>{show(props.cost_in_credits)}</p></div>
+            <div className="col"><h5>Crew</h5><p>{show(props.crew)}</p></div>
+          </>
+        )}
+      </div>
     </div>
   );
-};
-
-// Use PropTypes to validate the props passed to this component, ensuring reliable behavior.
-Single.propTypes = {
-  // Although 'match' prop is defined here, it is not used in the component.
-  // Consider removing or using it as needed.
-  match: PropTypes.object
 };
